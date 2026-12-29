@@ -1,6 +1,7 @@
 ---@mod borderline.init Borderline initialization
 
 local bl_api = require('borderline.api')
+local bl_borders = require('borderline.borders')
 local bl_commands = require('borderline.commands')
 local bl_config = require('borderline.config')
 local bl_dev = require('borderline.dev')
@@ -35,6 +36,19 @@ M.setup = function(override_opts)
   end
   bl_config.opts = vim.tbl_deep_extend('force', M.default_opts, override_opts)
   M.opts = bl_config.opts
+
+  local configured_border = M.opts.border
+  if
+    type(configured_border) == 'string'
+    and not (bl_borders[configured_border] or M.opts.border_styles[configured_border])
+  then
+    vim.notify(
+      'borderline.nvim: unknown border name ' .. configured_border .. ', using default',
+      vim.log.levels.ERROR,
+      {}
+    )
+    M.opts.border = M.default_opts.border
+  end
 
   bl_util.setup(M.opts)
   bl_standard.setup(M.opts)

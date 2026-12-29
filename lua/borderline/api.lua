@@ -32,8 +32,12 @@ end
 
 ---@tag borderline.api.borderline
 M.borderline = function(border, border_name)
-  bl_util.current_border_name = type(border_name) == 'string' and border_name or nil
   local new_border = bl_util.normalize_border(border)
+  if new_border == nil then
+    -- unknown border name, already reported, keep the current border
+    return
+  end
+  bl_util.current_border_name = type(border_name) == 'string' and border_name or nil
   opts.border = new_border ---@diagnostic disable-line: unused-local
   bl_standard.update_borders()
   if bl_fzflua.update_borders then

@@ -25,7 +25,12 @@ local borderline_nvim_open_win = function(buffer, enter, winopts)
     return orig.nvim_open_win(buffer, enter, winopts)
   end
   util.normalize_config()
-  return orig.nvim_open_win(buffer, enter, util.override_border(winopts))
+  local winid = orig.nvim_open_win(buffer, enter, util.override_border(winopts))
+  -- remember the requested border, the active style may be 'none'
+  if winopts.border ~= nil then
+    cache.nvim_had_border[winid] = util.has_border(winopts.border)
+  end
+  return winid
 end
 
 local borderline_nvim_win_set_config = function(winid, winopts)
@@ -33,11 +38,16 @@ local borderline_nvim_win_set_config = function(winid, winopts)
     return orig.nvim_win_set_config(winid, winopts)
   end
   util.normalize_config()
+  if winid == 0 then
+    winid = vim.api.nvim_get_current_win()
+  end
   if cache.nvim_had_border[winid] == nil then
-    cache.nvim_had_border[winid] = util.has_border(winopts.border)
-    if not cache.nvim_had_border[winid] then
-      winopts.border = util.border_styles().none
+    local border = winopts.border
+    if border == nil then
+      -- omitting border keeps the existing one, so check what the window currently has
+      border = orig.nvim_win_get_config(winid).border
     end
+    cache.nvim_had_border[winid] = util.has_border(border)
   end
   return orig.nvim_win_set_config(
     winid,

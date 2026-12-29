@@ -4,9 +4,13 @@ local util = require('borderline.util')
 
 local M = {}
 
-if not pcall(require, 'fzf-lua.init') then
-  -- this check guards against a timing issue where fzf-lua.win sometimes doesn't properly load fzf-lua.init
-  vim.notify('borderline.nvim: cannot load fzf-lua.init', vim.log.levels.ERROR, {})
+-- this check guards against a timing issue where fzf-lua.win sometimes doesn't properly load fzf-lua.init
+local init_success, init_err = pcall(require, 'fzf-lua.init')
+if not init_success then
+  -- fzf-lua is optional, only report an error if it is installed but failed to load
+  if not tostring(init_err):find("module 'fzf-lua.init' not found", 1, true) then
+    vim.notify('borderline.nvim: cannot load fzf-lua.init', vim.log.levels.ERROR, {})
+  end
   return M
 end
 local success, fzflua_win = pcall(require, 'fzf-lua.win')
@@ -23,6 +27,17 @@ local orig = {
 
 local _self = nil
 
+-- wrap a function returning winopts, keeping the original so that repeated calls do not nest
+local wrap_winopts_fn = function(self, key, force)
+  self._borderline_orig = self._borderline_orig or {}
+  local orig_fn = self._borderline_orig[key] or self[key]
+  self._borderline_orig[key] = orig_fn
+  self[key] = function(...)
+    return util.override_border(orig_fn(...), force)
+  end
+  self._o[key] = self[key]
+end
+
 local set_winopts = function(self, force)
   util.normalize_config()
   if not M.is_registered() then
@@ -35,16 +50,10 @@ local set_winopts = function(self, force)
     self.winopts.nohl_borderchars = util.strip_border_hl(self.winopts.border)
     self._o.winopts = self.winopts
     if self.winopts_fn then
-      self.winopts_fn = function()
-        util.override_border(self.winopts_fn(), force)
-      end
-      self._o.winopts_fn = self.winopts_fn
+      wrap_winopts_fn(self, 'winopts_fn', force)
     end
     if self.winopts_raw then
-      self.winopts_raw = function()
-        util.override_border(self.winopts_raw(), force)
-      end
-      self._o.winopts_raw = self.winopts_raw
+      wrap_winopts_fn(self, 'winopts_raw', force)
     end
   end
 end

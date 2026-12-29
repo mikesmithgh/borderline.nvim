@@ -107,11 +107,12 @@ M.strip_border_hl = function(border)
     -- remove highlights
     local stripped_border = vim.tbl_deep_extend('force', {}, border)
     for idx, b in pairs(border) do
-      if type(b) == 'table' and type(b[1] == 'string') then
-        stripped_border[idx] = b[1]
+      if type(b) == 'table' then
+        -- tables without a leading string, e.g. NuiText, have no character to extract
+        stripped_border[idx] = type(b[1]) == 'string' and b[1] or nil
       elseif type(b) ~= 'string' then
         vim.notify(
-          'borderline.nvim: cannot strip border of type string ' .. b,
+          'borderline.nvim: cannot strip border character ' .. vim.inspect(b),
           vim.log.levels.ERROR,
           {}
         )
@@ -136,10 +137,10 @@ local replace_border_nonempty = function(border, target_border)
       return M.border_styles().none
     end
     for idx, b in pairs(border) do
-      if type(b) == 'table' and type(b[1] == 'string') then
+      if type(b) == 'table' and type(b[1]) == 'string' then
         if is_empty(b[1]) then
           local new_b = new_border[idx]
-          if type(new_b) == 'table' and type(new_b[1] == 'string') then
+          if type(new_b) == 'table' and type(new_b[1]) == 'string' then
             new_b[1] = b[1]
           else
             new_border[idx] = b[1]
@@ -148,7 +149,7 @@ local replace_border_nonempty = function(border, target_border)
       elseif type(b) == 'string' then
         if is_empty(b) then
           local new_b = new_border[idx]
-          if type(new_b) == 'table' and type(new_b[1] == 'string') then
+          if type(new_b) == 'table' and type(new_b[1]) == 'string' then
             new_b[1] = b
           else
             new_border[idx] = b
@@ -181,7 +182,7 @@ M.override_border = function(config, force)
     if should_override_boulder then
       c.border = M.normalize_border(opts.border)
     end
-  else
+  elseif c.border ~= nil then
     c.border = border
   end
   return c
@@ -222,14 +223,7 @@ M.border_next = function()
     config_border = border_styles[opts.border]
   end
   if target_border_style then
-    if
-      not no_cur_border_idx
-      or (
-        no_cur_border_idx
-        and table.concat(vim.tbl_flatten(target_border_style))
-          ~= table.concat(vim.tbl_flatten(config_border))
-      )
-    then
+    if not no_cur_border_idx or not vim.deep_equal(target_border_style, config_border) then
       return target_border_style, target_border_name
     end
   end
@@ -255,10 +249,7 @@ M.border_previous = function()
     config_border = border_styles[opts.border]
   end
   if target_border_style then
-    if
-      not no_cur_border_idx
-      or (no_cur_border_idx and table.concat(target_border_style) ~= table.concat(config_border))
-    then
+    if not no_cur_border_idx or not vim.deep_equal(target_border_style, config_border) then
       return target_border_style, target_border_name
     end
   end
