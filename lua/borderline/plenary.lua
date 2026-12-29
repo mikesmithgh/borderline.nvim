@@ -22,7 +22,7 @@ local borders = {}
 M.standard_to_plenary_border = function(border_orig)
   local b = vim.tbl_deep_extend('force', {}, border_orig or util.border_styles().none)
   for idx, border in pairs(b) do
-    if type(border) == 'table' and type(border[1] == 'string') then
+    if type(border) == 'table' and type(border[1]) == 'string' then
       b[idx] = border[1]
     elseif type(border) ~= 'string' then
       b[idx] = ' '
